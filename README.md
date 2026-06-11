@@ -42,6 +42,18 @@ uvicorn ea_agent.app.main:app --reload
 
 Interactive API docs are available at `/docs` (Swagger UI) and `/redoc`.
 
+## LLM configuration
+
+Set `ANTHROPIC_API_KEY` in `.env` to enable real Claude calls. `get_llm()` in
+`src/ea_agent/core/llm.py` builds a `ChatAnthropic` instance from
+`src/ea_agent/core/config.py` (model, temperature, max tokens — all
+overridable via env vars). Base system prompts for the supervisor and each
+specialist agent live in `src/ea_agent/core/prompts/`.
+
+The smoke test in `tests/test_llm.py` makes a real Claude call through a
+minimal LangGraph node and is skipped automatically if `ANTHROPIC_API_KEY`
+is not set.
+
 ## Project layout
 
 ```

@@ -1,6 +1,10 @@
-# Runtime dependencies will be added module-by-module as they're needed
-# (e.g. langgraph/langchain-anthropic in Module 4, etc).
+# Runtime dependencies will be added module-by-module as they're needed.
 
 # --- Module 3: FastAPI Foundation ---
 fastapi>=0.115
 uvicorn[standard]>=0.30
+
+# --- Module 4: LLM Setup ---
+langgraph>=0.2
+langchain-anthropic>=0.2
+pydantic-settings>=2.4
