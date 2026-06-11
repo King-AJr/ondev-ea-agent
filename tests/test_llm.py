@@ -7,10 +7,9 @@ calls.
 `test_llm_smoke_*` is the Module 4 "Done when" check: it builds a tiny
 LangGraph graph with one node that calls the LLM and asserts a real response
 comes back from Claude. It's skipped automatically if `ANTHROPIC_API_KEY` is
-not set, since it requires real network access and a billable API call.
+not set (in the environment or `.env`), since it requires real network access
+and a billable API call.
 """
-
-import os
 
 import pytest
 from langchain_anthropic import ChatAnthropic
@@ -60,7 +59,9 @@ def test_agent_prompts_are_non_empty(prompt: str) -> None:
     assert len(prompt.strip()) > 0
 
 
-@pytest.mark.skipif(not os.getenv("ANTHROPIC_API_KEY"), reason="requires a real ANTHROPIC_API_KEY")
+@pytest.mark.skipif(
+    not get_settings().anthropic_api_key, reason="requires a real ANTHROPIC_API_KEY"
+)
 def test_llm_smoke_via_langgraph_node() -> None:
     """A LangGraph node using get_llm() returns a real Claude response."""
 
