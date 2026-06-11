@@ -1,2 +1,6 @@
 # Runtime dependencies will be added module-by-module as they're needed
-# (e.g. fastapi/uvicorn in Module 3, langgraph/langchain-anthropic in Module 4, etc).
+# (e.g. langgraph/langchain-anthropic in Module 4, etc).
+
+# --- Module 3: FastAPI Foundation ---
+fastapi>=0.115
+uvicorn[standard]>=0.30

@@ -30,6 +30,18 @@ ruff check .
 pre-commit install
 ```
 
+## Running the API
+
+```bash
+uvicorn ea_agent.app.main:app --reload
+```
+
+- `GET /health` — liveness check, returns `{"status": "ok"}`
+- `POST /agent/run` — agent entrypoint, e.g. `{"message": "What does my day look like?"}`.
+  Until Module 7 wires up the LangGraph supervisor, this returns a placeholder response.
+
+Interactive API docs are available at `/docs` (Swagger UI) and `/redoc`.
+
 ## Project layout
 
 ```
