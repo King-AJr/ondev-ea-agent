@@ -1,0 +1,2 @@
+# Runtime dependencies will be added module-by-module as they're needed
+# (e.g. fastapi/uvicorn in Module 3, langgraph/langchain-anthropic in Module 4, etc).
