@@ -4,7 +4,7 @@ import uuid
 
 from fastapi import APIRouter
 
-from ea_agent.app.schemas import AgentRequest, AgentResponse
+from ea_agent.app.schemas.schemas import AgentRequest, AgentResponse
 
 router = APIRouter(tags=["agent"])
 

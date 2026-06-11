@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from ea_agent.app.routes import router
-from ea_agent.app.schemas import ErrorResponse
+from ea_agent.app.schemas.schemas import ErrorResponse
 
 logger = logging.getLogger(__name__)
 
