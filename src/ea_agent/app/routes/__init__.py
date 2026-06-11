@@ -1,0 +1,14 @@
+"""Aggregates all route modules into a single router for the app factory.
+
+Each route group (health, agent, and future ones like approvals in Module 9)
+lives in its own file here. New route modules just need to be imported and
+included below.
+"""
+
+from fastapi import APIRouter
+
+from ea_agent.app.routes import agent, health
+
+router = APIRouter()
+router.include_router(health.router)
+router.include_router(agent.router)

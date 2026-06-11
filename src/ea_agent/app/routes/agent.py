@@ -1,4 +1,4 @@
-"""API routes for health checks and the agent entrypoint."""
+"""Agent entrypoint route."""
 
 import uuid
 
@@ -6,16 +6,10 @@ from fastapi import APIRouter
 
 from ea_agent.app.schemas import AgentRequest, AgentResponse
 
-router = APIRouter()
+router = APIRouter(tags=["agent"])
 
 
-@router.get("/health", tags=["health"])
-def health() -> dict[str, str]:
-    """Liveness check used by load balancers, Docker, and CI."""
-    return {"status": "ok"}
-
-
-@router.post("/agent/run", response_model=AgentResponse, tags=["agent"])
+@router.post("/agent/run", response_model=AgentResponse)
 def run_agent(request: AgentRequest) -> AgentResponse:
     """Entrypoint for the supervisor agent.
 
