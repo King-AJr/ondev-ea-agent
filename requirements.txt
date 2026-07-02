@@ -8,3 +8,11 @@ uvicorn[standard]>=0.30
 langgraph>=0.2
 langchain-anthropic>=0.2
 pydantic-settings>=2.4
+
+# --- Module 5: Tool Setup ---
+google-auth>=2.0
+google-auth-oauthlib>=1.0
+google-auth-httplib2>=0.2
+google-api-python-client>=2.0
+tavily-python>=0.3
+requests>=2.31

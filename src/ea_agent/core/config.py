@@ -25,6 +25,18 @@ class Settings(BaseSettings):
     anthropic_temperature: float = 0.0
     anthropic_max_tokens: int = 1024
 
+    # --- Module 5: Google (Gmail + Calendar) ---
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_refresh_token: str = ""
+
+    # --- Module 5: Tavily ---
+    tavily_api_key: str = ""
+
+    # --- Module 5: Telegram ---
+    telegram_bot_token: str = ""
+    telegram_chat_id: str = ""
+
 
 @lru_cache
 def get_settings() -> Settings:

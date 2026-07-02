@@ -25,19 +25,20 @@ def test_health() -> None:
     assert response.json() == {"status": "ok"}
 
 
-def test_agent_run_returns_placeholder() -> None:
-    """POST /agent/run with a valid message returns 200 with a reply and thread_id.
+def test_agent_run_returns_reply() -> None:
+    """POST /agent/run with a valid message returns 200 with a non-empty reply and thread_id.
 
-    The real LangGraph supervisor isn't wired in until Module 7, so the
-    handler currently echoes the message back. This test locks in the
-    response shape (AgentResponse: reply + thread_id) so later modules can
-    swap the implementation without breaking the API contract.
+    Module 4 wired get_llm() into this route so Claude now responds with a
+    real answer. This test locks in the response shape (AgentResponse:
+    reply + thread_id) so Module 7 can swap in the full LangGraph supervisor
+    without breaking the API contract.
     """
     response = client.post("/agent/run", json={"message": "Prepare my morning briefing"})
     assert response.status_code == 200
 
     body = response.json()
-    assert "Prepare my morning briefing" in body["reply"]
+    assert isinstance(body["reply"], str)
+    assert len(body["reply"]) > 0
     assert "thread_id" in body
 
 
