@@ -23,12 +23,10 @@ settings = get_settings()
 # ---------------------------------------------------------------------------
 
 has_pinecone = bool(settings.pinecone_api_key)
-has_openai = bool(settings.openai_api_key)
-has_rag = has_pinecone and has_openai
 
 skip_rag = pytest.mark.skipif(
-    not has_rag,
-    reason="requires PINECONE_API_KEY and OPENAI_API_KEY in .env",
+    not has_pinecone,
+    reason="requires PINECONE_API_KEY in .env",
 )
 
 # ---------------------------------------------------------------------------
@@ -56,7 +54,7 @@ def test_all_tools_count_includes_knowledge() -> None:
 
 def test_chunking_logic() -> None:
     """RecursiveCharacterTextSplitter produces non-empty chunks under the size limit."""
-    from langchain_text_splitters import RecursiveCharacterTextSplitter
+    from langchain_text_splitters.character import RecursiveCharacterTextSplitter
 
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=512,

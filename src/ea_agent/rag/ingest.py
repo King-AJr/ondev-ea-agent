@@ -1,6 +1,9 @@
 """RAG ingestion pipeline — loads documents, chunks them, embeds them, and
 upserts into Pinecone.
 
+Embeddings are generated via Pinecone's Inference API (multilingual-e5-large),
+so only PINECONE_API_KEY is required — no OpenAI key, no local ML model.
+
 Run this script once (or whenever source documents change) to populate the
 knowledge base. The Knowledge Agent queries that index at runtime.
 
@@ -16,8 +19,7 @@ import hashlib
 import time
 from pathlib import Path
 
-from langchain_openai import OpenAIEmbeddings
-from langchain_text_splitters import RecursiveCharacterTextSplitter
+from langchain_text_splitters.character import RecursiveCharacterTextSplitter
 from pinecone import Pinecone, ServerlessSpec
 
 from ea_agent.core.config import get_settings
@@ -26,25 +28,39 @@ from ea_agent.core.config import get_settings
 # Constants
 # ---------------------------------------------------------------------------
 
-CHUNK_SIZE = 512          # characters per chunk
-CHUNK_OVERLAP = 64        # overlap so context isn't lost at boundaries
-EMBED_MODEL = "text-embedding-3-small"   # 1536-dim, cheap, fast
-EMBED_DIMENSIONS = 1536
-UPSERT_BATCH = 100        # Pinecone recommends ≤100 vectors per upsert call
+CHUNK_SIZE = 512
+CHUNK_OVERLAP = 64
+EMBED_MODEL = "multilingual-e5-large"   # Pinecone hosted — no extra API key
+EMBED_DIMENSIONS = 1024
+UPSERT_BATCH = 96    # Pinecone inference supports up to 96 inputs per call
 
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
 
-def _pinecone_index():
-    """Return an authenticated Pinecone Index, creating it if it doesn't exist."""
-    settings = get_settings()
-    pc = Pinecone(api_key=settings.pinecone_api_key)
-    index_name = settings.pinecone_index_name
+def _pinecone_client() -> Pinecone:
+    return Pinecone(api_key=get_settings().pinecone_api_key)
 
-    existing = [i["name"] for i in pc.list_indexes()]
-    if index_name not in existing:
+
+def _pinecone_index(pc: Pinecone):
+    """Return a Pinecone Index, creating it if it doesn't exist.
+
+    Raises ValueError if the index exists but has the wrong dimension —
+    this prevents silently writing vectors that will always be rejected.
+    """
+    index_name = get_settings().pinecone_index_name
+    existing = {i["name"]: i for i in pc.list_indexes()}
+
+    if index_name in existing:
+        actual_dim = existing[index_name]["dimension"]
+        if actual_dim != EMBED_DIMENSIONS:
+            raise ValueError(
+                f"Index '{index_name}' exists with {actual_dim} dimensions but this "
+                f"pipeline uses {EMBED_DIMENSIONS}. Either delete the index in the "
+                f"Pinecone console or set PINECONE_INDEX_NAME to a new name in .env."
+            )
+    else:
         print(f"Creating Pinecone index '{index_name}'...")
         pc.create_index(
             name=index_name,
@@ -52,7 +68,6 @@ def _pinecone_index():
             metric="cosine",
             spec=ServerlessSpec(cloud="aws", region="us-east-1"),
         )
-        # Wait for the index to be ready
         while not pc.describe_index(index_name).status["ready"]:
             time.sleep(1)
         print("Index ready.")
@@ -62,23 +77,15 @@ def _pinecone_index():
 
 def _doc_id(source: str, chunk_index: int) -> str:
     """Stable, deterministic vector ID from source path + chunk position."""
-    key = f"{source}::{chunk_index}"
-    return hashlib.md5(key.encode()).hexdigest()
+    return hashlib.md5(f"{source}::{chunk_index}".encode()).hexdigest()
 
 
 def _load_text_files(path: Path) -> list[tuple[str, str]]:
     """Return (content, source_path) pairs from .txt and .md files under path."""
-    if path.is_file():
-        files = [path]
-    else:
-        files = list(path.rglob("*.txt")) + list(path.rglob("*.md"))
-
-    docs = []
-    for f in sorted(files):
-        text = f.read_text(encoding="utf-8").strip()
-        if text:
-            docs.append((text, str(f)))
-    return docs
+    files = [path] if path.is_file() else sorted(
+        list(path.rglob("*.txt")) + list(path.rglob("*.md"))
+    )
+    return [(f.read_text(encoding="utf-8").strip(), str(f)) for f in files if f.read_text().strip()]
 
 
 # ---------------------------------------------------------------------------
@@ -90,9 +97,7 @@ def ingest(source_path: str) -> int:
 
     Returns the total number of chunks upserted.
     """
-    settings = get_settings()
     path = Path(source_path)
-
     if not path.exists():
         raise FileNotFoundError(f"Source path does not exist: {path}")
 
@@ -109,45 +114,40 @@ def ingest(source_path: str) -> int:
         separators=["\n\n", "\n", ". ", " "],
     )
 
-    chunks: list[tuple[str, str, int]] = []  # (text, source, chunk_index)
+    chunks: list[tuple[str, str, int]] = []
     for content, source in raw_docs:
-        parts = splitter.split_text(content)
-        for i, part in enumerate(parts):
+        for i, part in enumerate(splitter.split_text(content)):
             chunks.append((part, source, i))
 
-    print(f"Created {len(chunks)} chunk(s). Embedding with {EMBED_MODEL}...")
-    embedder = OpenAIEmbeddings(
-        model=EMBED_MODEL,
-        api_key=settings.openai_api_key,
-    )
-
-    texts = [c[0] for c in chunks]
-    vectors = embedder.embed_documents(texts)
-
-    print("Upserting to Pinecone...")
-    index = _pinecone_index()
-
-    # Build records and upsert in batches
-    records = []
-    for (text, source, chunk_idx), vector in zip(chunks, vectors):
-        records.append({
-            "id": _doc_id(source, chunk_idx),
-            "values": vector,
-            "metadata": {
-                "text": text,
-                "source": source,
-                "chunk_index": chunk_idx,
-            },
-        })
+    print(f"Created {len(chunks)} chunk(s). Embedding via Pinecone Inference ({EMBED_MODEL})...")
+    pc = _pinecone_client()
+    index = _pinecone_index(pc)
 
     total = 0
-    for i in range(0, len(records), UPSERT_BATCH):
-        batch = records[i : i + UPSERT_BATCH]
-        index.upsert(vectors=batch)
-        total += len(batch)
-        print(f"  Upserted {total}/{len(records)} vectors...")
+    for i in range(0, len(chunks), UPSERT_BATCH):
+        batch = chunks[i : i + UPSERT_BATCH]
+        texts = [c[0] for c in batch]
 
-    print(f"Done. {total} vectors in index '{settings.pinecone_index_name}'.")
+        embeddings = pc.inference.embed(
+            model=EMBED_MODEL,
+            inputs=texts,
+            parameters={"input_type": "passage", "truncate": "END"},
+        )
+
+        records = [
+            {
+                "id": _doc_id(source, chunk_idx),
+                "values": emb["values"],
+                "metadata": {"text": text, "source": source, "chunk_index": chunk_idx},
+            }
+            for (text, source, chunk_idx), emb in zip(batch, embeddings)
+        ]
+
+        index.upsert(vectors=records)
+        total += len(records)
+        print(f"  Upserted {total}/{len(chunks)} vectors...")
+
+    print(f"Done. {total} vectors in index '{get_settings().pinecone_index_name}'.")
     return total
 
 
@@ -161,6 +161,4 @@ if __name__ == "__main__":
     group.add_argument("--source", help="Directory of .txt/.md files to ingest")
     group.add_argument("--file", help="Single .txt/.md file to ingest")
     args = parser.parse_args()
-
-    source = args.file or args.source
-    ingest(source)
+    ingest(args.file or args.source)

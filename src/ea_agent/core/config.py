@@ -40,7 +40,6 @@ class Settings(BaseSettings):
     # --- Module 6: Pinecone RAG ---
     pinecone_api_key: str = ""
     pinecone_index_name: str = "ea-agent-knowledge"
-    openai_api_key: str = ""
 
 
 @lru_cache

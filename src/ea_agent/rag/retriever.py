@@ -1,21 +1,18 @@
-"""RAG retrieval — embeds a query and returns the most relevant chunks
-from the Pinecone knowledge base.
+"""RAG retrieval — embeds a query via Pinecone Inference and returns the
+most relevant chunks from the knowledge base.
 
-This module is the read side of the RAG pipeline. ingest.py writes vectors
-in; retriever.py queries them back out. The Knowledge Agent (Module 7) wraps
-retrieve() as its primary tool via tools/knowledge.py.
+Uses the same model and API key as ingest.py — no extra credentials needed.
 """
 
 from __future__ import annotations
 
-from langchain_openai import OpenAIEmbeddings
 from pinecone import Pinecone
 
 from ea_agent.core.config import get_settings
 
-EMBED_MODEL = "text-embedding-3-small"
+EMBED_MODEL = "multilingual-e5-large"
 DEFAULT_TOP_K = 5
-DEFAULT_MIN_SCORE = 0.30   # cosine similarity threshold — drop weak matches
+DEFAULT_MIN_SCORE = 0.30
 
 
 def retrieve(query: str, top_k: int = DEFAULT_TOP_K, min_score: float = DEFAULT_MIN_SCORE) -> str:
@@ -24,26 +21,24 @@ def retrieve(query: str, top_k: int = DEFAULT_TOP_K, min_score: float = DEFAULT_
     Args:
         query:     Natural-language question or topic to search for.
         top_k:     Maximum number of chunks to return.
-        min_score: Minimum cosine similarity score (0–1). Chunks below this
-                   threshold are discarded as too weak a match.
+        min_score: Minimum cosine similarity (0–1). Chunks below this are dropped.
 
     Returns:
-        A formatted string of matching passages with their source file and
-        similarity score, or a message if nothing relevant was found.
+        Formatted string of matching passages with source file and score,
+        or a message if nothing relevant was found.
     """
     settings = get_settings()
-
-    embedder = OpenAIEmbeddings(
-        model=EMBED_MODEL,
-        api_key=settings.openai_api_key,
-    )
-    query_vector = embedder.embed_query(query)
-
     pc = Pinecone(api_key=settings.pinecone_api_key)
-    index = pc.Index(settings.pinecone_index_name)
 
+    query_embedding = pc.inference.embed(
+        model=EMBED_MODEL,
+        inputs=[query],
+        parameters={"input_type": "query", "truncate": "END"},
+    )
+
+    index = pc.Index(settings.pinecone_index_name)
     result = index.query(
-        vector=query_vector,
+        vector=query_embedding[0]["values"],
         top_k=top_k,
         include_metadata=True,
     )
@@ -56,10 +51,7 @@ def retrieve(query: str, top_k: int = DEFAULT_TOP_K, min_score: float = DEFAULT_
     lines = [f"Knowledge base results for: '{query}'\n"]
     for i, match in enumerate(matches, 1):
         meta = match["metadata"]
-        score = match["score"]
-        text = meta.get("text", "")
-        source = meta.get("source", "unknown")
-        lines.append(f"[{i}] (score: {score:.2f}) — {source}")
-        lines.append(f"    {text}\n")
+        lines.append(f"[{i}] (score: {match['score']:.2f}) — {meta.get('source', 'unknown')}")
+        lines.append(f"    {meta.get('text', '')}\n")
 
     return "\n".join(lines)
