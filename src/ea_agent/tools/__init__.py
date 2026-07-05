@@ -20,6 +20,7 @@ from ea_agent.tools.gmail import (
     list_emails,
     send_email,
 )
+from ea_agent.tools.knowledge import search_knowledge_base
 from ea_agent.tools.tavily import web_search
 from ea_agent.tools.telegram import send_telegram_message
 
@@ -27,5 +28,6 @@ CALENDAR_TOOLS = [get_todays_events, get_upcoming_events, find_free_slots, creat
 EMAIL_TOOLS = [list_emails, get_email, create_draft_reply, send_email]
 RESEARCH_TOOLS = [web_search]
 BRIEFING_TOOLS = [send_telegram_message]
+KNOWLEDGE_TOOLS = [search_knowledge_base]
 
-ALL_TOOLS = CALENDAR_TOOLS + EMAIL_TOOLS + RESEARCH_TOOLS + BRIEFING_TOOLS
+ALL_TOOLS = CALENDAR_TOOLS + EMAIL_TOOLS + RESEARCH_TOOLS + BRIEFING_TOOLS + KNOWLEDGE_TOOLS

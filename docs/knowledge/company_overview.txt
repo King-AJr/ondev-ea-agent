@@ -1,0 +1,32 @@
+Company Overview — 1808 Labs
+
+1808 Labs is an AI-first product studio founded in 2022 and headquartered in Lagos, Nigeria, with a remote team spanning London, Accra, and Toronto. The company builds enterprise AI tools and agents for African businesses, with a focus on productivity, automation, and decision support.
+
+Mission
+Our mission is to make world-class AI infrastructure accessible to businesses across Africa and the emerging markets. We believe every executive and knowledge worker deserves a capable AI assistant that understands their context, their language, and their market.
+
+Core Products
+- EA Agent: An AI-powered Executive Assistant that manages email, calendar, research, and briefings for C-suite executives. Built on LangGraph and Claude.
+- LoubbyAI: A recruitment intelligence platform that uses AI to match candidates to roles and automate interview scheduling.
+- DataBridge: A no-code ETL and analytics tool that connects African financial data sources to standard BI tools.
+
+Team Size
+1808 Labs has 22 full-time employees as of 2025, supported by a network of 40+ contractors across engineering, design, and go-to-market.
+
+Funding
+The company raised a $3.2M pre-seed round in 2023 led by Founders Factory Africa, with participation from Techstars and several angel investors. A seed round is planned for Q1 2026.
+
+Key Executives
+- CEO: Adewale Okonkwo — former VP Engineering at Flutterwave, 15 years in fintech and AI.
+- CTO: Blessing Adeyemi — ex-Google Brain researcher, leads all AI/ML infrastructure.
+- CPO: Nkechi Osei — previously led product at Andela, expert in B2B SaaS growth.
+- Head of Sales: James Kirby — based in London, covers EMEA enterprise accounts.
+
+Values
+1. Speed over perfection: Ship fast, learn fast. A good product today beats a perfect product next quarter.
+2. Customer obsession: Every decision is benchmarked against direct customer impact.
+3. Radical transparency: Open financials, open roadmap, open feedback culture.
+4. African excellence: We are proud to build from Africa, for the world.
+
+Office Policy
+1808 Labs is remote-first. There is no required office attendance. The team meets in person twice per year — once in Lagos in Q1, once in London in Q3. All-hands calls happen every Monday at 10am WAT.

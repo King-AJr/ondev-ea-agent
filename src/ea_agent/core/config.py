@@ -37,6 +37,11 @@ class Settings(BaseSettings):
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""
 
+    # --- Module 6: Pinecone RAG ---
+    pinecone_api_key: str = ""
+    pinecone_index_name: str = "ea-agent-knowledge"
+    openai_api_key: str = ""
+
 
 @lru_cache
 def get_settings() -> Settings:

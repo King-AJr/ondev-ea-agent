@@ -16,3 +16,9 @@ google-auth-httplib2>=0.2
 google-api-python-client>=2.0
 tavily-python>=0.3
 requests>=2.31
+
+# --- Module 6: Pinecone RAG ---
+pinecone>=5.0
+langchain-pinecone>=0.2
+langchain-openai>=0.2
+langchain-text-splitters>=0.3

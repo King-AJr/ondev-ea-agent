@@ -19,6 +19,7 @@ from ea_agent.tools import (
     BRIEFING_TOOLS,
     CALENDAR_TOOLS,
     EMAIL_TOOLS,
+    KNOWLEDGE_TOOLS,
     RESEARCH_TOOLS,
 )
 from ea_agent.tools.calendar import create_event, get_todays_events
@@ -50,8 +51,9 @@ skip_telegram = pytest.mark.skipif(not has_telegram, reason="requires Telegram c
 
 def test_all_tools_are_registered() -> None:
     """ALL_TOOLS contains every tool from every specialist group."""
-    assert len(ALL_TOOLS) == len(CALENDAR_TOOLS) + len(EMAIL_TOOLS) + len(RESEARCH_TOOLS) + len(
-        BRIEFING_TOOLS
+    assert len(ALL_TOOLS) == (
+        len(CALENDAR_TOOLS) + len(EMAIL_TOOLS) + len(RESEARCH_TOOLS)
+        + len(BRIEFING_TOOLS) + len(KNOWLEDGE_TOOLS)
     )
 
 
