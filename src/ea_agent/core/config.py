@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     anthropic_model: str = "claude-sonnet-4-6"
     anthropic_temperature: float = 0.0
-    anthropic_max_tokens: int = 1024
+    anthropic_max_tokens: int = 4096
 
     # --- Module 5: Google (Gmail + Calendar) ---
     google_client_id: str = ""
