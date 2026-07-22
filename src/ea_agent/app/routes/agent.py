@@ -22,5 +22,5 @@ def run_agent(request: AgentRequest) -> AgentResponse:
     their results, and returns a final natural-language reply.
     """
     thread_id = request.thread_id or str(uuid.uuid4())
-    reply = run_supervisor(request.message)
+    reply = run_supervisor(request.message, thread_id=thread_id)
     return AgentResponse(reply=reply, thread_id=thread_id)

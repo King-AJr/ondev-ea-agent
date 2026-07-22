@@ -11,6 +11,11 @@ Architecture:
                ├── research_agent  (tool) → [web_search]
                ├── knowledge_agent (tool) → [search_knowledge_base]
                └── briefing_agent  (tool) → [send_telegram_message]
+
+Memory (Module 8):
+    Each call passes a thread_id to the checkpointer. Subsequent calls with
+    the same thread_id replay the full message history, giving the supervisor
+    genuine multi-turn memory without any changes to the agent logic itself.
 """
 
 from langchain_core.messages import HumanMessage
@@ -22,6 +27,7 @@ from ea_agent.agents.email_agent import email_agent
 from ea_agent.agents.knowledge_agent import knowledge_agent
 from ea_agent.agents.research_agent import research_agent
 from ea_agent.core.llm import get_llm
+from ea_agent.core.memory import get_checkpointer
 from ea_agent.core.prompts import SUPERVISOR_PROMPT
 
 SPECIALIST_TOOLS = [
@@ -33,7 +39,7 @@ SPECIALIST_TOOLS = [
 ]
 
 
-def run_supervisor(message: str) -> str:
+def run_supervisor(message: str, thread_id: str) -> str:
     """Run the supervisor agent on a single user message and return its reply.
 
     The supervisor uses a ReAct loop: it reasons about which specialist(s) to
@@ -41,12 +47,23 @@ def run_supervisor(message: str) -> str:
     it can give a final answer. Multi-step requests (e.g. morning briefing)
     trigger multiple sequential specialist calls.
 
+    The SQLite checkpointer persists all messages under thread_id. On the
+    second call with the same thread_id, the agent sees the full prior
+    conversation and can answer follow-up questions in context.
+
     Args:
         message: the user's natural-language request.
+        thread_id: stable identifier for this conversation session.
 
     Returns:
         The supervisor's final natural-language response.
     """
-    agent = create_react_agent(get_llm(), SPECIALIST_TOOLS, prompt=SUPERVISOR_PROMPT)
-    result = agent.invoke({"messages": [HumanMessage(content=message)]})
+    agent = create_react_agent(
+        get_llm(),
+        SPECIALIST_TOOLS,
+        prompt=SUPERVISOR_PROMPT,
+        checkpointer=get_checkpointer(),
+    )
+    config = {"configurable": {"thread_id": thread_id}}
+    result = agent.invoke({"messages": [HumanMessage(content=message)]}, config=config)
     return str(result["messages"][-1].content)

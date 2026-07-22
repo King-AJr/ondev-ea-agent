@@ -6,7 +6,7 @@ uvicorn[standard]>=0.30
 
 # --- Module 4: LLM Setup ---
 langgraph>=0.2
-langchain-anthropic>=0.2
+langchain-openai>=0.2
 pydantic-settings>=2.4
 
 # --- Module 5: Tool Setup ---
@@ -20,3 +20,6 @@ requests>=2.31
 # --- Module 6: Pinecone RAG ---
 pinecone>=5.0
 langchain-text-splitters>=0.3
+
+# --- Module 8: Memory & State ---
+langgraph-checkpoint-sqlite>=3.0

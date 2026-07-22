@@ -9,6 +9,8 @@ Group 2 — Integration tests (real Claude + real external APIs):
   ANTHROPIC_API_KEY is present. These are the acceptance criteria for Module 7.
 """
 
+import uuid
+
 import pytest
 
 from ea_agent.agents.briefing_agent import briefing_agent
@@ -21,8 +23,8 @@ from ea_agent.core.config import get_settings
 
 settings = get_settings()
 
-has_anthropic = bool(settings.anthropic_api_key)
-skip_llm = pytest.mark.skipif(not has_anthropic, reason="requires ANTHROPIC_API_KEY in .env")
+has_openai = bool(settings.openai_api_key)
+skip_llm = pytest.mark.skipif(not has_openai, reason="requires OPENAI_API_KEY in .env")
 
 # ---------------------------------------------------------------------------
 # Unit tests — structure checks, no API calls
@@ -68,7 +70,7 @@ def test_specialist_names_match_expected() -> None:
 @skip_llm
 def test_supervisor_simple_question() -> None:
     """Supervisor returns a non-empty reply to a general question."""
-    reply = run_supervisor("What can you help me with?")
+    reply = run_supervisor("What can you help me with?", thread_id=str(uuid.uuid4()))
     assert isinstance(reply, str)
     assert len(reply) > 0
 
@@ -76,7 +78,7 @@ def test_supervisor_simple_question() -> None:
 @skip_llm
 def test_supervisor_routes_to_calendar_agent() -> None:
     """'What does my day look like?' triggers the calendar agent."""
-    reply = run_supervisor("What does my day look like today?")
+    reply = run_supervisor("What does my day look like today?", thread_id=str(uuid.uuid4()))
     assert isinstance(reply, str)
     assert len(reply) > 0
 
@@ -84,17 +86,22 @@ def test_supervisor_routes_to_calendar_agent() -> None:
 @skip_llm
 def test_supervisor_routes_to_knowledge_agent() -> None:
     """A question about internal preferences is routed to the knowledge agent."""
-    reply = run_supervisor("What is the CEO's preferred meeting length for 1:1s?")
+    reply = run_supervisor(
+        "What is the CEO's preferred meeting length for 1:1s?",
+        thread_id=str(uuid.uuid4()),
+    )
     assert isinstance(reply, str)
     assert len(reply) > 0
-    # The knowledge base has 25 minutes — verify it was retrieved
     assert "25" in reply or "minute" in reply.lower()
 
 
 @skip_llm
 def test_supervisor_routes_to_research_agent() -> None:
     """A news question triggers the research agent."""
-    reply = run_supervisor("What is the latest news about AI in Africa?")
+    reply = run_supervisor(
+        "What is the latest news about AI in Africa?",
+        thread_id=str(uuid.uuid4()),
+    )
     assert isinstance(reply, str)
     assert len(reply) > 0
 
