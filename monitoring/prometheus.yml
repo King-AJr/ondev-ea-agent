@@ -8,5 +8,5 @@ scrape_configs:
     # The FastAPI app runs on port 8000 on the host (not inside a container).
     static_configs:
       - targets:
-          - host.docker.internal:8000
+          - app:8080          # resolves to the 'app' Docker Compose service
     metrics_path: /metrics

@@ -1,0 +1,35 @@
+# Development environment
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.ruff_cache/
+
+# Secrets — never bake into the image
+.env
+
+# Runtime data — mounted as a volume
+data/
+
+# Version control
+.git/
+.gitignore
+
+# CI
+.github/
+
+# Docs / non-runtime files
+docs/
+ROADMAP.md
+guardrail.md
+# README.md intentionally NOT excluded — hatchling needs it at build time
+
+# Test code
+tests/
+
+# Scripts
+scripts/
+
+# Monitoring config (mounted at runtime in docker-compose)
+monitoring/

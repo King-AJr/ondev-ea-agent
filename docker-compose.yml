@@ -1,6 +1,27 @@
 services:
   # --------------------------------------------------------------------------
-  # Prometheus — scrapes /metrics from the FastAPI app every 15 seconds
+  # App — FastAPI + LangGraph supervisor built from the local Dockerfile
+  # --------------------------------------------------------------------------
+  app:
+    build: .
+    container_name: ea-agent-app
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env                          # API keys injected at runtime, never baked in
+    volumes:
+      - ./data:/app/data              # SQLite memory.db + jobs.db persist across restarts
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
+      interval: 30s
+      timeout: 10s
+      start_period: 15s
+      retries: 3
+    restart: unless-stopped
+
+  # --------------------------------------------------------------------------
+  # Prometheus — scrapes /metrics from the app container every 15 seconds
   # --------------------------------------------------------------------------
   prometheus:
     image: prom/prometheus:v2.52.0
@@ -9,9 +30,8 @@ services:
       - "9090:9090"
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-    # Allows Prometheus (inside Docker) to reach the FastAPI app on the host
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+    depends_on:
+      - app
     restart: unless-stopped
 
   # --------------------------------------------------------------------------
