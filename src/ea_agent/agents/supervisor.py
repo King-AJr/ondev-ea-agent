@@ -24,6 +24,7 @@ Guardrails (Module 9):
     response is returned. Resuming is done via POST /approvals/{id}/approve.
 """
 
+import time
 from dataclasses import dataclass
 
 from langchain_core.messages import HumanMessage
@@ -39,6 +40,12 @@ from ea_agent.core.guardrails import store_pending_approval
 from ea_agent.core.llm import get_llm
 from ea_agent.core.memory import get_checkpointer
 from ea_agent.core.prompts import SUPERVISOR_PROMPT
+from ea_agent.observability.metrics import (
+    agent_run_duration_seconds,
+    agent_runs_total,
+    approval_requests_total,
+)
+from ea_agent.observability.tracing import get_langfuse_handler
 
 SPECIALIST_TOOLS = [
     calendar_agent,
@@ -79,21 +86,36 @@ def run_supervisor(message: str, thread_id: str) -> SupervisorResult:
     """
     agent = _build_agent()
     config = {"configurable": {"thread_id": thread_id}}
-    result = agent.invoke({"messages": [HumanMessage(content=message)]}, config=config)
 
-    interrupts = result.get("__interrupt__", ())
-    if interrupts:
-        interrupt_obj = interrupts[0]
-        approval_id = store_pending_approval(thread_id, interrupt_obj)
-        value = interrupt_obj.value if isinstance(interrupt_obj.value, dict) else {}
-        return SupervisorResult(
-            reply=f"This action requires your approval before I can proceed: {value.get('description', str(interrupt_obj.value))}",
-            pending_approval=True,
-            approval_id=approval_id,
-            approval_summary=value.get("description"),
-        )
+    lf = get_langfuse_handler()
+    if lf:
+        config["callbacks"] = [lf]
 
-    return SupervisorResult(reply=str(result["messages"][-1].content))
+    start = time.perf_counter()
+    try:
+        result = agent.invoke({"messages": [HumanMessage(content=message)]}, config=config)
+
+        interrupts = result.get("__interrupt__", ())
+        if interrupts:
+            approval_requests_total.inc()
+            interrupt_obj = interrupts[0]
+            approval_id = store_pending_approval(thread_id, interrupt_obj)
+            value = interrupt_obj.value if isinstance(interrupt_obj.value, dict) else {}
+            agent_runs_total.labels(status="interrupt").inc()
+            return SupervisorResult(
+                reply=f"This action requires your approval before I can proceed: {value.get('description', str(interrupt_obj.value))}",
+                pending_approval=True,
+                approval_id=approval_id,
+                approval_summary=value.get("description"),
+            )
+
+        agent_runs_total.labels(status="success").inc()
+        return SupervisorResult(reply=str(result["messages"][-1].content))
+    except Exception:
+        agent_runs_total.labels(status="error").inc()
+        raise
+    finally:
+        agent_run_duration_seconds.observe(time.perf_counter() - start)
 
 
 def resume_supervisor(thread_id: str, approved: bool) -> SupervisorResult:
@@ -105,6 +127,11 @@ def resume_supervisor(thread_id: str, approved: bool) -> SupervisorResult:
     """
     agent = _build_agent()
     config = {"configurable": {"thread_id": thread_id}}
+
+    lf = get_langfuse_handler()
+    if lf:
+        config["callbacks"] = [lf]
+
     result = agent.invoke(Command(resume={"approved": approved}), config=config)
 
     interrupts = result.get("__interrupt__", ())

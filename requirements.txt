@@ -27,3 +27,8 @@ langgraph-checkpoint-sqlite>=3.0
 # --- Module 10: Background Jobs ---
 apscheduler>=3.10
 sqlalchemy>=2.0
+
+# --- Module 11: Observability ---
+prometheus-fastapi-instrumentator>=0.9
+langfuse>=2.0
+python-json-logger>=2.0

@@ -1,0 +1,11 @@
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    # 'prometheus' resolves to the prometheus container via Docker Compose networking
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    uid: prometheus

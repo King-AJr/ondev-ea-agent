@@ -41,6 +41,12 @@ class Settings(BaseSettings):
     pinecone_api_key: str = ""
     pinecone_index_name: str = "ea-agent-knowledge"
 
+    # --- Module 11: Observability ---
+    langfuse_public_key: str = ""
+    langfuse_secret_key: str = ""
+    langfuse_host: str = "https://cloud.langfuse.com"
+    log_level: str = "INFO"
+
 
 @lru_cache
 def get_settings() -> Settings:

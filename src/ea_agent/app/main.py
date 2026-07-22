@@ -8,6 +8,8 @@ from fastapi.responses import JSONResponse
 
 from ea_agent.app.routes import router
 from ea_agent.app.schemas.schemas import ErrorResponse
+from ea_agent.observability.logging_config import setup_logging
+from ea_agent.observability.metrics import setup_prometheus
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +26,11 @@ async def _lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     """Build and configure the FastAPI application."""
+    from ea_agent.core.config import get_settings
+    settings = get_settings()
+
+    setup_logging(level=settings.log_level)
+
     app = FastAPI(
         title="Executive AI Assistant",
         description="A LangGraph-powered chief-of-staff agent.",
@@ -32,6 +39,7 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(router)
+    setup_prometheus(app)
 
     @app.exception_handler(Exception)
     async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
