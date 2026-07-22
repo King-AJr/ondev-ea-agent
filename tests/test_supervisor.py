@@ -70,40 +70,41 @@ def test_specialist_names_match_expected() -> None:
 @skip_llm
 def test_supervisor_simple_question() -> None:
     """Supervisor returns a non-empty reply to a general question."""
-    reply = run_supervisor("What can you help me with?", thread_id=str(uuid.uuid4()))
-    assert isinstance(reply, str)
-    assert len(reply) > 0
+    result = run_supervisor("What can you help me with?", thread_id=str(uuid.uuid4()))
+    assert isinstance(result.reply, str)
+    assert len(result.reply) > 0
+    assert result.pending_approval is False
 
 
 @skip_llm
 def test_supervisor_routes_to_calendar_agent() -> None:
     """'What does my day look like?' triggers the calendar agent."""
-    reply = run_supervisor("What does my day look like today?", thread_id=str(uuid.uuid4()))
-    assert isinstance(reply, str)
-    assert len(reply) > 0
+    result = run_supervisor("What does my day look like today?", thread_id=str(uuid.uuid4()))
+    assert isinstance(result.reply, str)
+    assert len(result.reply) > 0
 
 
 @skip_llm
 def test_supervisor_routes_to_knowledge_agent() -> None:
     """A question about internal preferences is routed to the knowledge agent."""
-    reply = run_supervisor(
+    result = run_supervisor(
         "What is the CEO's preferred meeting length for 1:1s?",
         thread_id=str(uuid.uuid4()),
     )
-    assert isinstance(reply, str)
-    assert len(reply) > 0
-    assert "25" in reply or "minute" in reply.lower()
+    assert isinstance(result.reply, str)
+    assert len(result.reply) > 0
+    assert "25" in result.reply or "minute" in result.reply.lower()
 
 
 @skip_llm
 def test_supervisor_routes_to_research_agent() -> None:
     """A news question triggers the research agent."""
-    reply = run_supervisor(
+    result = run_supervisor(
         "What is the latest news about AI in Africa?",
         thread_id=str(uuid.uuid4()),
     )
-    assert isinstance(reply, str)
-    assert len(reply) > 0
+    assert isinstance(result.reply, str)
+    assert len(result.reply) > 0
 
 
 @skip_llm

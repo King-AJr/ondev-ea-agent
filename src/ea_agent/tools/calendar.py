@@ -1,14 +1,15 @@
-"""Google Calendar tools — used by the Calendar Agent (Module 7).
+"""Google Calendar tools — used by the Calendar Agent (Module 7/9).
 
 Read actions (listing events, checking availability) run automatically.
-Creating or updating events is GUARDRAIL-protected. Module 9 replaces the
-approval flag with a LangGraph interrupt.
+Creating or updating events is GUARDRAIL-protected via LangGraph interrupt()
+(Module 9): the graph pauses until the user approves or rejects the action.
 """
 
 from datetime import UTC, datetime, timedelta
 
 from googleapiclient.discovery import build
 from langchain_core.tools import tool
+from langgraph.types import interrupt
 
 from ea_agent.tools.google_auth import get_google_credentials
 
@@ -160,27 +161,26 @@ def create_event(
     start_time: str,
     end_time: str,
     description: str = "",
-    approved: bool = False,
 ) -> str:
-    """Create a new calendar event. GUARDRAIL: requires explicit human approval.
+    """Create a new calendar event. GUARDRAIL: pauses for human approval via interrupt.
 
-    When approved=False (default) returns a preview of what would be created.
-    Module 9 automates this gate with a LangGraph interrupt.
+    The graph pauses here and resumes only after the user approves via
+    POST /approvals/{id}/approve. Rejection cancels the event creation.
 
     Args:
         title: event title/summary.
         start_time: start in ISO 8601 format, e.g. '2025-07-15T09:00:00+01:00'.
         end_time: end in ISO 8601 format.
         description: optional event description or agenda.
-        approved: must be True for the event to actually be created.
     """
-    if not approved:
-        return (
-            f"APPROVAL_REQUIRED — Event not created.\n"
-            f"Title: {title}\nStart: {start_time}\nEnd: {end_time}\n"
-            f"Description: {description}\n\n"
-            f"Please confirm you want to add this to your calendar."
-        )
+    decision = interrupt({
+        "action_type": "create_event",
+        "description": f"Create calendar event: '{title}' from {start_time} to {end_time}",
+        "details": {"title": title, "start_time": start_time, "end_time": end_time, "description": description},
+    })
+
+    if not decision.get("approved"):
+        return "Calendar event not created — action was rejected by the user."
 
     service = _calendar_service()
     event = {

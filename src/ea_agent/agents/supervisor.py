@@ -16,16 +16,26 @@ Memory (Module 8):
     Each call passes a thread_id to the checkpointer. Subsequent calls with
     the same thread_id replay the full message history, giving the supervisor
     genuine multi-turn memory without any changes to the agent logic itself.
+
+Guardrails (Module 9):
+    Write actions (send email, create event, send Telegram) call interrupt()
+    inside their tools. If an interrupt is detected the graph pauses, the
+    pending action is stored in the ApprovalStore, and a pending_approval
+    response is returned. Resuming is done via POST /approvals/{id}/approve.
 """
+
+from dataclasses import dataclass
 
 from langchain_core.messages import HumanMessage
 from langgraph.prebuilt import create_react_agent
+from langgraph.types import Command
 
 from ea_agent.agents.briefing_agent import briefing_agent
 from ea_agent.agents.calendar_agent import calendar_agent
 from ea_agent.agents.email_agent import email_agent
 from ea_agent.agents.knowledge_agent import knowledge_agent
 from ea_agent.agents.research_agent import research_agent
+from ea_agent.core.guardrails import store_pending_approval
 from ea_agent.core.llm import get_llm
 from ea_agent.core.memory import get_checkpointer
 from ea_agent.core.prompts import SUPERVISOR_PROMPT
@@ -39,31 +49,74 @@ SPECIALIST_TOOLS = [
 ]
 
 
-def run_supervisor(message: str, thread_id: str) -> str:
-    """Run the supervisor agent on a single user message and return its reply.
+@dataclass
+class SupervisorResult:
+    reply: str
+    pending_approval: bool = False
+    approval_id: str | None = None
+    approval_summary: str | None = None
 
-    The supervisor uses a ReAct loop: it reasons about which specialist(s) to
-    call, invokes them as tools, observes their results, and continues until
-    it can give a final answer. Multi-step requests (e.g. morning briefing)
-    trigger multiple sequential specialist calls.
 
-    The SQLite checkpointer persists all messages under thread_id. On the
-    second call with the same thread_id, the agent sees the full prior
-    conversation and can answer follow-up questions in context.
-
-    Args:
-        message: the user's natural-language request.
-        thread_id: stable identifier for this conversation session.
-
-    Returns:
-        The supervisor's final natural-language response.
-    """
-    agent = create_react_agent(
+def _build_agent():
+    return create_react_agent(
         get_llm(),
         SPECIALIST_TOOLS,
         prompt=SUPERVISOR_PROMPT,
         checkpointer=get_checkpointer(),
     )
+
+
+def run_supervisor(message: str, thread_id: str) -> SupervisorResult:
+    """Run the supervisor agent and return a SupervisorResult.
+
+    Normal case: result.reply contains the agent's final answer.
+    Guardrail case: result.pending_approval=True, result.approval_id contains
+    the ID to pass to POST /approvals/{id}/approve or /reject.
+
+    Args:
+        message: the user's natural-language request.
+        thread_id: stable identifier for this conversation session.
+    """
+    agent = _build_agent()
     config = {"configurable": {"thread_id": thread_id}}
     result = agent.invoke({"messages": [HumanMessage(content=message)]}, config=config)
-    return str(result["messages"][-1].content)
+
+    interrupts = result.get("__interrupt__", ())
+    if interrupts:
+        interrupt_obj = interrupts[0]
+        approval_id = store_pending_approval(thread_id, interrupt_obj)
+        value = interrupt_obj.value if isinstance(interrupt_obj.value, dict) else {}
+        return SupervisorResult(
+            reply=f"This action requires your approval before I can proceed: {value.get('description', str(interrupt_obj.value))}",
+            pending_approval=True,
+            approval_id=approval_id,
+            approval_summary=value.get("description"),
+        )
+
+    return SupervisorResult(reply=str(result["messages"][-1].content))
+
+
+def resume_supervisor(thread_id: str, approved: bool) -> SupervisorResult:
+    """Resume a paused graph after a human approval or rejection decision.
+
+    Args:
+        thread_id: the thread that was paused at an interrupt.
+        approved: True to approve the action, False to reject it.
+    """
+    agent = _build_agent()
+    config = {"configurable": {"thread_id": thread_id}}
+    result = agent.invoke(Command(resume={"approved": approved}), config=config)
+
+    interrupts = result.get("__interrupt__", ())
+    if interrupts:
+        interrupt_obj = interrupts[0]
+        approval_id = store_pending_approval(thread_id, interrupt_obj)
+        value = interrupt_obj.value if isinstance(interrupt_obj.value, dict) else {}
+        return SupervisorResult(
+            reply=f"Another action requires approval: {value.get('description', str(interrupt_obj.value))}",
+            pending_approval=True,
+            approval_id=approval_id,
+            approval_summary=value.get("description"),
+        )
+
+    return SupervisorResult(reply=str(result["messages"][-1].content))

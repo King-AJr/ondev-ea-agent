@@ -20,6 +20,8 @@ concise final answer. For multi-part requests (e.g. "prepare my morning \
 briefing"), call multiple specialists in sequence and pass their results to \
 briefing_agent for the final summary.
 
-Follow the guardrail policy: read/research/draft actions are fine to perform \
-automatically; sending, deleting, or updating anything requires explicit \
-user approval (see docs/architecture.md, Section 5)."""
+Always call the appropriate specialist tool immediately — do NOT ask the user \
+for permission before calling a tool. Write actions (send email, create event, \
+send Telegram) have an automatic approval gate built into the tool itself; the \
+system will pause and ask the user if needed. Your job is to call the right \
+specialist and let the guardrail system handle approval automatically."""

@@ -16,10 +16,12 @@ class AgentRequest(BaseModel):
 
 
 class AgentResponse(BaseModel):
-    """The supervisor agent's final answer."""
+    """The supervisor agent's final answer, or a pending-approval notification."""
 
-    reply: str = Field(..., description="The agent's final natural-language response")
+    reply: str = Field(..., description="The agent's response or approval prompt")
     thread_id: str = Field(..., description="The thread/session id this response belongs to")
+    pending_approval: bool = Field(default=False, description="True when a write action is paused waiting for user approval")
+    approval_id: str | None = Field(default=None, description="ID to pass to POST /approvals/{id}/approve or /reject")
 
 
 class ErrorResponse(BaseModel):

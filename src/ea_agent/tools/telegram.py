@@ -1,37 +1,36 @@
-"""Telegram tool — used by the Briefing Agent (Module 7).
+"""Telegram tool — used by the Briefing Agent (Module 7/9).
 
-Sending a message to Telegram is GUARDRAIL-protected because it is an
-external communication. Module 9 replaces the approval flag with a
-LangGraph interrupt. The exception is when the user's own request explicitly
-asks for delivery — see docs/architecture.md Section 5.
+Sending a message to Telegram is GUARDRAIL-protected via LangGraph interrupt()
+(Module 9): the graph pauses until the user approves the delivery via
+POST /approvals/{id}/approve.
 """
 
 import requests
 from langchain_core.tools import tool
+from langgraph.types import interrupt
 
 from ea_agent.core.config import get_settings
 
 
 @tool
-def send_telegram_message(message: str, approved: bool = False) -> str:
-    """Send a message to the user's Telegram chat. GUARDRAIL: requires approval.
+def send_telegram_message(message: str) -> str:
+    """Send a message to the user's Telegram chat. GUARDRAIL: pauses for approval.
 
-    When approved=False (default) returns a preview of the message without
-    sending. Set approved=True when the user's own request explicitly asked
-    for Telegram delivery (e.g. 'send my morning briefing to Telegram').
-    Module 9 automates this gate with a LangGraph interrupt.
+    The graph pauses here and resumes only after the user approves via
+    POST /approvals/{id}/approve. Rejection cancels the delivery.
 
     Args:
         message: the text to send (supports Telegram Markdown).
-        approved: must be True for the message to actually be sent.
     """
-    if not approved:
-        preview = message[:300] + ("..." if len(message) > 300 else "")
-        return (
-            f"APPROVAL_REQUIRED — Telegram message not sent.\n"
-            f"Preview:\n{preview}\n\n"
-            f"Please confirm you want this delivered to Telegram."
-        )
+    preview = message[:300] + ("..." if len(message) > 300 else "")
+    decision = interrupt({
+        "action_type": "send_telegram",
+        "description": "Send message to Telegram",
+        "details": {"preview": preview},
+    })
+
+    if not decision.get("approved"):
+        return "Telegram message not sent — action was rejected by the user."
 
     settings = get_settings()
     url = f"https://api.telegram.org/bot{settings.telegram_bot_token}/sendMessage"

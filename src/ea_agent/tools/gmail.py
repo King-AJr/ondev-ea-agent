@@ -1,8 +1,9 @@
-"""Gmail tools — used by the Email Agent (Module 7).
+"""Gmail tools — used by the Email Agent (Module 7/9).
 
 Read and draft actions run automatically.
-Sending an email is GUARDRAIL-protected: the tool returns an approval request
-string instead of sending. Module 9 replaces this with a LangGraph interrupt.
+Sending an email is GUARDRAIL-protected via LangGraph interrupt() (Module 9):
+the graph pauses, the user approves via POST /approvals/{id}/approve, and
+execution resumes with the email actually sent.
 """
 
 import base64
@@ -10,6 +11,7 @@ from email.mime.text import MIMEText
 
 from googleapiclient.discovery import build
 from langchain_core.tools import tool
+from langgraph.types import interrupt
 
 from ea_agent.tools.google_auth import get_google_credentials
 
@@ -129,26 +131,25 @@ def create_draft_reply(thread_id: str, to: str, subject: str, body: str) -> str:
 
 
 @tool
-def send_email(to: str, subject: str, body: str, approved: bool = False) -> str:
-    """Send an email. GUARDRAIL: requires explicit human approval before sending.
+def send_email(to: str, subject: str, body: str) -> str:
+    """Send an email. GUARDRAIL: pauses for human approval via LangGraph interrupt.
 
-    When approved=False (default) this tool returns a description of what
-    would be sent and waits. Set approved=True only after the user has
-    confirmed they want this email sent. Module 9 automates this gate with a
-    LangGraph interrupt.
+    The graph pauses here and resumes only after the user approves via
+    POST /approvals/{id}/approve. Rejection cancels the send.
 
     Args:
         to: recipient email address.
         subject: email subject line.
         body: plain text body of the email.
-        approved: must be True for the email to actually be sent.
     """
-    if not approved:
-        return (
-            f"APPROVAL_REQUIRED — Email not sent.\n"
-            f"To: {to}\nSubject: {subject}\nBody preview: {body[:200]}\n\n"
-            f"Please confirm you want to send this email before I proceed."
-        )
+    decision = interrupt({
+        "action_type": "send_email",
+        "description": f"Send email to {to} — Subject: {subject}",
+        "details": {"to": to, "subject": subject, "body_preview": body[:300]},
+    })
+
+    if not decision.get("approved"):
+        return "Email not sent — action was rejected by the user."
 
     service = _gmail_service()
     mime_message = MIMEText(body)
