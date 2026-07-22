@@ -23,3 +23,7 @@ langchain-text-splitters>=0.3
 
 # --- Module 8: Memory & State ---
 langgraph-checkpoint-sqlite>=3.0
+
+# --- Module 10: Background Jobs ---
+apscheduler>=3.10
+sqlalchemy>=2.0

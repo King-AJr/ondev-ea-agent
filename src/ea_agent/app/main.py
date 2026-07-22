@@ -1,6 +1,7 @@
 """FastAPI application factory."""
 
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -11,12 +12,23 @@ from ea_agent.app.schemas.schemas import ErrorResponse
 logger = logging.getLogger(__name__)
 
 
+@asynccontextmanager
+async def _lifespan(app: FastAPI):
+    """Start the APScheduler on startup; stop it cleanly on shutdown."""
+    from ea_agent.jobs.scheduler import start_scheduler, stop_scheduler
+
+    start_scheduler()
+    yield
+    stop_scheduler()
+
+
 def create_app() -> FastAPI:
     """Build and configure the FastAPI application."""
     app = FastAPI(
         title="Executive AI Assistant",
         description="A LangGraph-powered chief-of-staff agent.",
         version="0.1.0",
+        lifespan=_lifespan,
     )
 
     app.include_router(router)

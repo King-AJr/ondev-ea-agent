@@ -7,7 +7,7 @@ included below.
 
 from fastapi import APIRouter
 
-from ea_agent.app.routes import agent, approvals, health, memory, rag
+from ea_agent.app.routes import agent, approvals, health, jobs, memory, rag
 
 router = APIRouter()
 router.include_router(health.router)
@@ -15,3 +15,4 @@ router.include_router(agent.router)
 router.include_router(rag.router)
 router.include_router(memory.router)
 router.include_router(approvals.router)
+router.include_router(jobs.router)
